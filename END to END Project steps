@@ -1,0 +1,275 @@
+🏢 Real-Time Production Scenario (5 Years Experience)
+Project Context
+
+Application: Microservices (Java + NodeJS)
+
+Architecture: 3-Tier + Kubernetes
+
+Cloud: Amazon Web Services
+
+CI/CD: Jenkins (Pipeline as Code)
+
+Registry: Amazon ECR
+
+Orchestration: Amazon EKS
+
+Secrets: AWS Secrets Manager
+
+Monitoring: CloudWatch + Prometheus
+
+Environments: Dev → QA → UAT → Production
+
+🔄 COMPLETE PRODUCTION DEPLOYMENT FLOW
+
+Developer → Git → CI Build → Security Scan → Docker Build → Push to ECR → Deploy to EKS → Verify → Monitor → Rollback if needed
+
+Now I’ll explain step-by-step like real production.
+
+🔹 STEP 1: Git Strategy (Enterprise Level)
+
+We follow:
+
+feature/* → Developers
+
+develop → Dev Environment
+
+release/* → UAT
+
+main → Production
+
+Production Safety Controls:
+
+No direct push to main
+
+Mandatory PR approval (2 reviewers)
+
+SonarQube quality gate must pass
+
+Merge triggers Jenkins pipeline
+
+🔹 STEP 2: CI – Jenkins Production Pipeline
+
+Our Jenkins runs in private subnet with IAM role attached.
+
+Pipeline stages:
+
+1️⃣ Code Checkout
+
+Pull from Git.
+
+2️⃣ Static Code Analysis
+
+SonarQube scan.
+If quality gate fails → pipeline stops.
+
+3️⃣ Dependency Check
+
+OWASP dependency scanning.
+
+4️⃣ Build
+mvn clean package
+
+5️⃣ Unit & Integration Tests
+
+If tests fail → fail fast.
+
+🔹 STEP 3: Docker Build (Production Standards)
+
+We use multi-stage Docker builds to reduce image size.
+
+FROM maven:3.9 as builder
+COPY . .
+RUN mvn package
+
+FROM openjdk:17
+COPY --from=builder target/app.jar app.jar
+ENTRYPOINT ["java","-jar","/app.jar"]
+
+
+Best Practices:
+
+No root user
+
+Minimal base image
+
+Image tagging with Git commit ID
+
+Example:
+
+myapp:1.0.5-commit123
+
+🔹 STEP 4: Push to Amazon ECR (Secure)
+
+We authenticate using IAM Role (no access keys stored).
+
+Enable:
+
+Image scanning
+
+Lifecycle policy
+
+Encryption at rest
+
+Push:
+
+docker push <account>.dkr.ecr.region.amazonaws.com/myapp:tag
+
+🔐 STEP 5: Secrets Management (Production Level)
+
+🚨 Never store secrets in:
+
+Git
+
+Jenkinsfile
+
+Kubernetes YAML
+
+We use:
+
+AWS Secrets Manager
+
+Secrets stored:
+
+DB password
+
+Redis password
+
+JWT keys
+
+Third-party API keys
+
+In EKS:
+
+We use IAM Role for Service Accounts (IRSA)
+Pods access Secrets Manager securely.
+
+This avoids Kubernetes plain secrets.
+
+🔹 STEP 6: Production Deployment to EKS
+
+Our EKS architecture:
+
+Private worker nodes
+
+Public ALB
+
+Nodes in private subnet
+
+NAT Gateway for outbound traffic
+
+Deployment Strategy
+
+We use:
+
+✅ Rolling Deployment (Default)
+
+Zero downtime.
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+    maxSurge: 1
+
+✅ Blue-Green Deployment (Critical Releases)
+
+We deploy new version parallelly:
+
+v1 → Running
+
+v2 → Deployed
+
+Switch ALB target group
+
+If issue:
+Switch back immediately.
+
+🔹 STEP 7: Health Checks & Stability
+
+We configure:
+
+Liveness Probe
+
+Restarts container if unhealthy.
+
+Readiness Probe
+
+Ensures pod receives traffic only when ready.
+
+Without this → production failures happen.
+
+🔹 STEP 8: Traffic Exposure
+
+We use:
+
+AWS ALB Ingress Controller
+
+ACM SSL Certificate
+
+HTTPS only
+
+WAF for protection
+
+Flow:
+User → ALB → EKS Service → Pods
+
+🔹 STEP 9: Post Deployment Validation
+
+After deployment:
+
+Check pods:
+
+kubectl get pods
+
+
+Check logs:
+
+kubectl logs podname
+
+
+Verify metrics:
+
+CPU
+
+Memory
+
+Response time
+
+Smoke testing
+
+🔹 STEP 10: Monitoring & Alerts
+
+We use:
+
+CloudWatch metrics
+
+Prometheus
+
+Grafana dashboards
+
+Alerts configured for:
+
+Pod crash
+
+Memory > 80%
+
+High latency
+
+5xx errors
+
+PagerDuty integrated for critical alerts.
+
+🔄 STEP 11: Rollback Strategy (Very Important)
+
+If production issue:
+
+Option 1:
+
+kubectl rollout undo deployment/myapp
+
+
+Option 2:
+Redeploy previous image version.
+
+Rollback time:
+Less than 2 minutes.
